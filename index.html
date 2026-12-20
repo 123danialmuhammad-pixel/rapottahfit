@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Input Rapot Tahfidz</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Library docx.js untuk membuat file .docx asli di browser -->
+    <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+
+    <!-- Konfigurasi Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Pengaturan khusus untuk mode Cetak (Print) */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 25mm;
+            }
+            body {
+                background: #ffffff !important;
+                color: #000000 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #print-area {
+                display: block !important;
+            }
+            .print-page {
+                page-break-after: always;
+                break-after: page;
+            }
+            .print-page:last-child {
+                page-break-after: auto;
+                break-after: auto;
+            }
+        }
+
+        /* Animasi halus untuk toast notifikasi */
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        .animate-toast {
+            animation: slideUp 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- ==================== HALAMAN LOGIN / DAFTAR GURU ==================== -->
+    <div id="auth-screen" class="no-print flex-1 flex items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-8">
+            <!-- Logo & Judul -->
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-sm mx-auto mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                </div>
+                <h1 class="text-xl font-bold text-slate-900">Portal Guru Tahfidz</h1>
+                <p class="text-sm text-slate-500 mt-1">Masuk untuk mengelola data rapot santri Anda</p>
+            </div>
+
+            <!-- Tab Navigasi Login / Daftar -->
+            <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-xl mb-6">
+                <button type="button" id="tab-login" class="py-2 text-sm font-semibold rounded-lg bg-white text-emerald-700 shadow-xs transition cursor-pointer">
+                    Masuk
+                </button>
+                <button type="button" id="tab-register" class="py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer">
+                    Daftar Guru Baru
+                </button>
+            </div>
+
+            <!-- Status Koneksi Sistem -->
+            <div id="auth-loading" class="mb-4 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span>Terhubung ke Database Google Sheets.</span>
+            </div>
+
+            <!-- Form Login -->
+            <form id="login-form" class="space-y-4" novalidate>
+                <div>
+                    <label for="login-username" class="block text-sm font-medium text-slate-700 mb-1.5">Username Guru</label>
+                    <input
+                        type="text"
+                        id="login-username"
+                        placeholder="Contoh: ustadz_ahmad"
+                        autocomplete="username"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <div>
+                    <label for="login-password" class="block text-sm font-medium text-slate-700 mb-1.5">Kata Sandi</label>
+                    <input
+                        type="password"
+                        id="login-password"
+                        placeholder="Masukkan kata sandi"
+                        autocomplete="current-password"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <button
+                    type="submit"
+                    id="btn-login-submit"
+                    class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    Masuk ke Dashboard
+                </button>
+            </form>
+
+            <!-- Form Daftar Guru Baru -->
+            <form id="register-form" class="hidden space-y-4" novalidate>
+                <div>
+                    <label for="reg-fullname" class="block text-sm font-medium text-slate-700 mb-1.5">Nama Lengkap Guru</label>
+                    <input
+                        type="text"
+                        id="reg-fullname"
+                        placeholder="Contoh: Ustadz Ahmad Fauzi"
+                        autocomplete="name"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <div>
+                    <label for="reg-username" class="block text-sm font-medium text-slate-700 mb-1.5">Username</label>
+                    <input
+                        type="text"
+                        id="reg-username"
+                        placeholder="Contoh: ustadz_ahmad (tanpa spasi)"
+                        autocomplete="username"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <div>
+                    <label for="reg-password" class="block text-sm font-medium text-slate-700 mb-1.5">Kata Sandi</label>
+                    <input
+                        type="password"
+                        id="reg-password"
+                        placeholder="Minimal 4 karakter"
+                        autocomplete="new-password"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <div>
+                    <label for="reg-confirm" class="block text-sm font-medium text-slate-700 mb-1.5">Konfirmasi Kata Sandi</label>
+                    <input
+                        type="password"
+                        id="reg-confirm"
+                        placeholder="Ulangi kata sandi"
+                        autocomplete="new-password"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                        required
+                    >
+                </div>
+                <button
+                    type="submit"
+                    id="btn-register-submit"
+                    class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                    Buat Akun Guru
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== ANTARMUKA UTAMA (TIDAK IKUT TERCETAK) ==================== -->
+    <div id="app-shell" class="no-print hidden flex-1 flex flex-col">
+        
+        <!-- Header Navigasi -->
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                        <!-- Ikon Buku / Al-Qur'an -->
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Sistem Input Rapot Tahfidz</h1>
+                        <p class="text-xs sm:text-sm text-slate-500">Input nilai, ekspor ke DOCX, atau cetak langsung</p>
+                    </div>
+                </div>
+
+                <!-- Informasi Akun Guru & Badge Jumlah Data -->
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span id="badge-count" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>0 Data Tersimpan</span>
+                    </span>
+
+                    <div class="flex items-center gap-2 pl-2 border-l border-slate-200">
+                        <div class="text-right hidden sm:block">
+                            <p id="header-teacher-name" class="text-xs font-semibold text-slate-800 leading-tight">Guru</p>
+                            <p id="header-teacher-username" class="text-[11px] text-slate-400">@username</p>
+                        </div>
+                        <button
+                            type="button"
+                            id="btn-logout"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-medium border border-rose-200 transition cursor-pointer"
+                            title="Keluar dari akun guru"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                            </svg>
+                            <span>Keluar</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Konten Utama -->
+        <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+                
+                <!-- KOLOM KIRI: Form Input & Daftar Tersimpan -->
+                <div class="lg:col-span-5 space-y-6">
+                    
+                    <!-- Kartu Form Input -->
+                    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="text-base font-semibold text-slate-900">Input Data Santri</h2>
+                            <span id="edit-indicator" class="hidden text-xs font-medium px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                                Mode Edit
+                            </span>
+                        </div>
+
+                        <form id="rapot-form" class="space-y-4" novalidate>
+                            <!-- Input Nama Lengkap -->
+                            <div>
+                                <label for="input-nama" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    Nama Lengkap <span class="text-rose-500">*</span>
+                                </label>
+                                <input 
+                                    type="text" 
+                                    id="input-nama" 
+                                    name="nama"
+                                    placeholder="Contoh: Ahmad Fauzan"
+                                    autocomplete="off"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                                    required
+                                >
+                            </div>
+
+                            <!-- Input Nilai -->
+                            <div>
+                                <label for="input-nilai" class="block text-sm font-medium text-slate-700 mb-1.5">
+                                    Nilai <span class="text-rose-500">*</span>
+                                </label>
+                                <input 
+                                    type="text" 
+                                    id="input-nilai" 
+                                    name="nilai"
+                                    placeholder="Contoh: 95 atau A (Mumtaz)"
+                                    autocomplete="off"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition"
+                                    required
+                                >
+                                <p class="mt-1.5 text-xs text-slate-500">Bisa diisi angka (misal: 90) maupun predikat (misal: Mumtaz).</p>
+                            </div>
+
+                            <!-- Tombol Aksi Utama -->
+                            <div class="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <button 
+                                    type="button" 
+                                    id="btn-download-docx"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-medium text-sm shadow-sm transition cursor-pointer"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    Simpan DOCX
+                                </button>
+
+                                <button 
+                                    type="button" 
+                                    id="btn-print-single"
+                                    class="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-medium text-sm shadow-sm transition cursor-pointer"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                                    </svg>
+                                    Print Langsung
+                                </button>
+                            </div>
+
+                            <!-- Tombol Simpan ke Daftar & Reset -->
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <button 
+                                    type="submit" 
+                                    id="btn-save-list"
+                                    class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-medium text-sm border border-emerald-200 transition cursor-pointer"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                                    </svg>
+                                    <span id="btn-save-text">Simpan ke Daftar</span>
+                                </button>
+
+                                <button 
+                                    type="button" 
+                                    id="btn-reset"
+                                    class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-600 font-medium text-sm border border-slate-200 transition cursor-pointer"
+                                >
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    Reset
+                                </button>
+                            </div>
+                        </form>
+                    </section>
+
+                    <!-- Kartu Daftar Rapot Tersimpan -->
+                    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-base font-semibold text-slate-900">Daftar Rapot Tersimpan</h2>
+                                <button 
+                                    type="button" 
+                                    id="btn-sync-sheet"
+                                    title="Muat ulang data dari Google Sheets"
+                                    class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer"
+                                >
+                                    <svg id="icon-sync" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <div id="batch-actions" class="hidden flex items-center gap-1.5">
+                                <button 
+                                    type="button" 
+                                    id="btn-docx-all"
+                                    title="Download semua rapot dalam 1 file DOCX"
+                                    class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium border border-emerald-200 transition cursor-pointer"
+                                >
+                                    DOCX Semua
+                                </button>
+                                <button 
+                                    type="button" 
+                                    id="btn-print-all"
+                                    title="Cetak semua rapot sekaligus"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium border border-slate-200 transition cursor-pointer"
+                                >
+                                    Print Semua
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Pencarian Daftar -->
+                        <div id="search-wrapper" class="hidden mb-3">
+                            <input 
+                                type="text" 
+                                id="input-search" 
+                                placeholder="Cari nama santri..."
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                            >
+                        </div>
+
+                        <!-- Kontainer Daftar -->
+                        <div id="saved-list" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                            <!-- Diisi oleh JavaScript -->
+                        </div>
+                    </section>
+                </div>
+
+                <!-- KOLOM KANAN: Live Preview Format Rapot -->
+                <div class="lg:col-span-7">
+                    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-100">
+                            <div>
+                                <h2 class="text-base font-semibold text-slate-900">Pratinjau Hasil Rapot</h2>
+                                <p class="text-xs text-slate-500">Sesuai dengan format dokumen <span class="font-medium text-slate-700">FORMAT RAPOT TAHFIDZ.docx</span></p>
+                            </div>
+
+                            <!-- Pilihan Gaya Tampilan Cetak -->
+                            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer select-none bg-slate-50 px-3 py-2 rounded-xl border border-slate-200">
+                                <input type="checkbox" id="toggle-border" class="rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4">
+                                <span>Tambahkan Bingkai Cetak</span>
+                            </label>
+                        </div>
+
+                        <!-- Simulasi Kertas Dokumen -->
+                        <div class="bg-slate-100 rounded-xl p-4 sm:p-8 flex justify-center">
+                            <div id="preview-paper" class="bg-white w-full max-w-xl min-h-[380px] sm:min-h-[460px] shadow-md rounded-lg p-8 sm:p-12 text-black transition-all">
+                                <div id="preview-inner" class="h-full">
+                                    <!-- Isi Rapot sesuai format persis -->
+                                    <div style="font-family: 'Calibri', 'Inter', Arial, sans-serif; line-height: 1.8;">
+                                        <p class="text-lg sm:text-xl font-bold tracking-wide mb-6">RAPOT TAHFIDZ</p>
+                                        <div class="space-y-2 text-base sm:text-lg">
+                                            <p>
+                                                <span class="font-semibold">NAMA : </span>
+                                                <span id="preview-nama" class="text-slate-400 italic">[Belum diisi]</span>
+                                            </p>
+                                            <p>
+                                                <span class="font-semibold">NILAI : </span>
+                                                <span id="preview-nilai" class="text-slate-400 italic">[Belum diisi]</span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="py-4 text-center text-xs text-slate-400 border-t border-slate-200 bg-white mt-8">
+            Sistem Input Rapot Tahfidz &bull; Tersinkronisasi dengan Google Sheets (data terpisah per akun guru)
+        </footer>
+    </div>
+
+    <!-- ==================== AREA KHUSUS CETAK (HANYA MUNCUL SAAT PRINT) ==================== -->
+    <div id="print-area" class="hidden"></div>
+
+    <!-- ==================== MODAL KONFIRMASI HAPUS (PENGGANTI confirm()) ==================== -->
+    <div id="delete-modal" class="no-print hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 border border-slate-200">
+            <h3 class="text-base font-semibold text-slate-900 mb-2">Hapus Data Rapot?</h3>
+            <p id="delete-modal-text" class="text-sm text-slate-600 mb-5">Apakah Anda yakin ingin menghapus data ini dari daftar?</p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" id="btn-cancel-delete" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" id="btn-confirm-delete" class="px-4 py-2 rounded-xl text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer">
+                    Ya, Hapus
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== KONTAINER TOAST NOTIFIKASI ==================== -->
+    <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ==================== LOGIKA JAVASCRIPT & KONEKSI GOOGLE SHEETS ==================== -->
+    <script>
+        // URL Web App Google Apps Script milik Anda
+        const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxblvyVUfZdqK-3snZeDLSOzTisw6zQXrUM7ktyXT2ZtMeg7A92uVFGLpYXp1X1UJ5vAA/exec";
+        const SESSION_STORAGE_KEY = "rapot_tahfidz_teacher_session";
+
+        // State Aplikasi
+        let currentTeacher = null; // { username, nama_guru }
+        let records = []; // [{ id, nama, nilai, tanggal }]
+        let editingId = null;
+        let pendingDeleteId = null;
+        let isLoadingData = false;
+
+        // Referensi Elemen Auth
+        const authScreen = document.getElementById('auth-screen');
+        const appShell = document.getElementById('app-shell');
+        const authLoading = document.getElementById('auth-loading');
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const loginUsername = document.getElementById('login-username');
+        const loginPassword = document.getElementById('login-password');
+        const regFullname = document.getElementById('reg-fullname');
+        const regUsername = document.getElementById('reg-username');
+        const regPassword = document.getElementById('reg-password');
+        const regConfirm = document.getElementById('reg-confirm');
+        const btnLoginSubmit = document.getElementById('btn-login-submit');
+        const btnRegisterSubmit = document.getElementById('btn-register-submit');
+        const headerTeacherName = document.getElementById('header-teacher-name');
+        const headerTeacherUsername = document.getElementById('header-teacher-username');
+        const btnLogout = document.getElementById('btn-logout');
+
+        // Referensi Elemen Dashboard Rapot
+        const form = document.getElementById('rapot-form');
+        const inputNama = document.getElementById('input-nama');
+        const inputNilai = document.getElementById('input-nilai');
+        const inputSearch = document.getElementById('input-search');
+        const searchWrapper = document.getElementById('search-wrapper');
+        const toggleBorder = document.getElementById('toggle-border');
+
+        const previewNama = document.getElementById('preview-nama');
+        const previewNilai = document.getElementById('preview-nilai');
+        const previewInner = document.getElementById('preview-inner');
+        const badgeCount = document.getElementById('badge-count');
+        const editIndicator = document.getElementById('edit-indicator');
+        const btnSaveList = document.getElementById('btn-save-list');
+        const btnSaveText = document.getElementById('btn-save-text');
+
+        const savedList = document.getElementById('saved-list');
+        const batchActions = document.getElementById('batch-actions');
+        const printArea = document.getElementById('print-area');
+
+        const btnDownloadDocx = document.getElementById('btn-download-docx');
+        const btnPrintSingle = document.getElementById('btn-print-single');
+        const btnReset = document.getElementById('btn-reset');
+        const btnDocxAll = document.getElementById('btn-docx-all');
+        const btnPrintAll = document.getElementById('btn-print-all');
+        const btnSyncSheet = document.getElementById('btn-sync-sheet');
+        const iconSync = document.getElementById('icon-sync');
+
+        const deleteModal = document.getElementById('delete-modal');
+        const deleteModalText = document.getElementById('delete-modal-text');
+        const btnCancelDelete = document.getElementById('btn-cancel-delete');
+        const btnConfirmDelete = document.getElementById('btn-confirm-delete');
+        const toastContainer = document.getElementById('toast-container');
+
+        /**
+         * Menampilkan notifikasi toast (pengganti alert())
+         */
+        function showToast(message, type = 'success') {
+            const toast = document.createElement('div');
+            const colorClasses = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            toast.className = `animate-toast pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 ${colorClasses[type] || colorClasses.info}`;
+            toast.textContent = message;
+            toastContainer.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 3000);
+        }
+
+        /**
+         * Escape HTML untuk mencegah XSS
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text == null ? '' : String(text);
+            return div.innerHTML;
+        }
+
+        /**
+         * Fungsi utama komunikasi ke Google Apps Script Web App
+         * Menggunakan Content-Type text/plain agar bebas dari error CORS preflight
+         */
+        async function callGoogleSheetAPI(payload) {
+            const response = await fetch(SCRIPT_URL, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: {
+                    'Content-Type': 'text/plain;charset=utf-8'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`Koneksi server gagal (HTTP ${response.status}).`);
+            }
+
+            const result = await response.json();
+            if (result.status === 'error') {
+                throw new Error(result.message || 'Terjadi kesalahan pada server Google Sheets.');
+            }
+            return result;
+        }
+
+        /**
+         * Mendaftarkan akun guru baru ke sheet "Guru"
+         */
+        async function registerTeacher(fullName, username, password) {
+            const normalizedUsername = username.toLowerCase().trim();
+            await callGoogleSheetAPI({
+                action: 'register',
+                username: normalizedUsername,
+                password: password,
+                nama_guru: fullName.trim()
+            });
+
+            return {
+                username: normalizedUsername,
+                nama_guru: fullName.trim()
+            };
+        }
+
+        /**
+         * Verifikasi login guru dari sheet "Guru"
+         */
+        async function loginTeacher(username, password) {
+            const normalizedUsername = username.toLowerCase().trim();
+            const res = await callGoogleSheetAPI({
+                action: 'login',
+                username: normalizedUsername,
+                password: password
+            });
+
+            return {
+                username: res.user.username,
+                nama_guru: res.user.nama_guru
+            };
+        }
+
+        /**
+         * Mengambil daftar data rapot khusus milik guru yang sedang login dari sheet "Rapot"
+         */
+        async function loadTeacherRecords(showNotification = false) {
+            if (!currentTeacher) return;
+
+            isLoadingData = true;
+            iconSync.classList.add('animate-spin');
+            renderList();
+
+            try {
+                const res = await callGoogleSheetAPI({
+                    action: 'get_rapot',
+                    username_guru: currentTeacher.username
+                });
+
+                const rawData = Array.isArray(res.data) ? res.data : [];
+                // Urutkan terbaru di atas dan sesuaikan struktur properti
+                records = rawData
+                    .map(item => ({
+                        id: String(item.id),
+                        nama: String(item.nama_santri || ''),
+                        nilai: String(item.nilai || ''),
+                        tanggal: item.tanggal ? String(item.tanggal) : ''
+                    }))
+                    .reverse();
+
+                if (showNotification) {
+                    showToast('Data berhasil disinkronkan dari Google Sheets.', 'info');
+                }
+            } catch (err) {
+                console.error('Gagal mengambil data rapot:', err);
+                showToast(err.message || 'Gagal memuat data dari Google Sheets.', 'error');
+            } finally {
+                isLoadingData = false;
+                iconSync.classList.remove('animate-spin');
+                renderList();
+            }
+        }
+
+        /**
+         * Masuk ke dashboard setelah login/daftar berhasil
+         */
+        function enterDashboard(teacher, silent = false) {
+            currentTeacher = teacher;
+            try {
+                localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(teacher));
+            } catch (e) {
+                // Abaikan jika storage terbatas
+            }
+
+            headerTeacherName.textContent = teacher.nama_guru;
+            headerTeacherUsername.textContent = '@' + teacher.username;
+
+            authScreen.classList.add('hidden');
+            appShell.classList.remove('hidden');
+
+            resetForm();
+            loadTeacherRecords(false);
+            if (!silent) {
+                showToast(`Selamat datang, ${teacher.nama_guru}!`);
+            }
+        }
+
+        /**
+         * Keluar dari akun guru
+         */
+        function logoutTeacher() {
+            currentTeacher = null;
+            records = [];
+            editingId = null;
+            pendingDeleteId = null;
+
+            try {
+                localStorage.removeItem(SESSION_STORAGE_KEY);
+            } catch (e) {
+                // Abaikan jika storage terbatas
+            }
+
+            loginForm.reset();
+            registerForm.reset();
+            appShell.classList.add('hidden');
+            authScreen.classList.remove('hidden');
+            switchAuthTab('login');
+            showToast('Anda telah keluar dari akun.', 'info');
+        }
+
+        /**
+         * Berpindah tab antara Masuk dan Daftar Guru Baru
+         */
+        function switchAuthTab(mode) {
+            if (mode === 'login') {
+                loginForm.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+                tabLogin.className = 'py-2 text-sm font-semibold rounded-lg bg-white text-emerald-700 shadow-xs transition cursor-pointer';
+                tabRegister.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                loginUsername.focus();
+            } else {
+                loginForm.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                tabRegister.className = 'py-2 text-sm font-semibold rounded-lg bg-white text-emerald-700 shadow-xs transition cursor-pointer';
+                tabLogin.className = 'py-2 text-sm font-medium rounded-lg text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                regFullname.focus();
+            }
+        }
+
+        /**
+         * Memperbarui pratinjau langsung (Live Preview)
+         */
+        function updatePreview() {
+            const nama = inputNama.value.trim();
+            const nilai = inputNilai.value.trim();
+
+            if (nama) {
+                previewNama.textContent = nama;
+                previewNama.classList.remove('text-slate-400', 'italic');
+                previewNama.classList.add('text-black');
+            } else {
+                previewNama.textContent = '[Belum diisi]';
+                previewNama.classList.add('text-slate-400', 'italic');
+                previewNama.classList.remove('text-black');
+            }
+
+            if (nilai) {
+                previewNilai.textContent = nilai;
+                previewNilai.classList.remove('text-slate-400', 'italic');
+                previewNilai.classList.add('text-black');
+            } else {
+                previewNilai.textContent = '[Belum diisi]';
+                previewNilai.classList.add('text-slate-400', 'italic');
+                previewNilai.classList.remove('text-black');
+            }
+
+            if (toggleBorder.checked) {
+                previewInner.className = 'h-full border-2 border-slate-800 p-6 sm:p-8 rounded-sm';
+            } else {
+                previewInner.className = 'h-full';
+            }
+        }
+
+        /**
+         * Validasi input form rapot sebelum aksi
+         */
+        function validateCurrentInput() {
+            const nama = inputNama.value.trim();
+            const nilai = inputNilai.value.trim();
+
+            if (!nama) {
+                showToast('Mohon isi Nama Lengkap terlebih dahulu.', 'error');
+                inputNama.focus();
+                return null;
+            }
+            if (!nilai) {
+                showToast('Mohon isi Nilai terlebih dahulu.', 'error');
+                inputNilai.focus();
+                return null;
+            }
+            return { nama, nilai };
+        }
+
+        /**
+         * Reset form rapot ke kondisi awal
+         */
+        function resetForm() {
+            inputNama.value = '';
+            inputNilai.value = '';
+            editingId = null;
+            editIndicator.classList.add('hidden');
+            btnSaveText.textContent = 'Simpan ke Daftar';
+            updatePreview();
+            if (currentTeacher) inputNama.focus();
+        }
+
+        /**
+         * Merender daftar rapot milik guru yang sedang login
+         */
+        function renderList() {
+            const query = inputSearch.value.trim().toLowerCase();
+            badgeCount.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>${records.length} Data Tersimpan</span>`;
+
+            if (isLoadingData && records.length === 0) {
+                batchActions.classList.add('hidden');
+                searchWrapper.classList.add('hidden');
+                savedList.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-sm text-slate-600 font-medium">Memuat data dari Google Sheets...</p>
+                        <p class="text-xs text-slate-400 mt-1">Mohon tunggu sebentar</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (records.length > 0) {
+                batchActions.classList.remove('hidden');
+                searchWrapper.classList.remove('hidden');
+            } else {
+                batchActions.classList.add('hidden');
+                searchWrapper.classList.add('hidden');
+            }
+
+            const filtered = records.filter(item =>
+                (item.nama || '').toLowerCase().includes(query) ||
+                (item.nilai || '').toLowerCase().includes(query)
+            );
+
+            if (records.length === 0) {
+                savedList.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200">
+                        <p class="text-sm text-slate-500">Belum ada data santri di akun Anda.</p>
+                        <p class="text-xs text-slate-400 mt-1">Isi form di atas lalu klik "Simpan ke Daftar".</p>
+                    </div>
+                `;
+                return;
+            }
+
+            if (filtered.length === 0) {
+                savedList.innerHTML = `
+                    <div class="text-center py-6 px-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <p class="text-sm text-slate-500">Data tidak ditemukan untuk "${escapeHtml(query)}".</p>
+                    </div>
+                `;
+                return;
+            }
+
+            savedList.innerHTML = filtered.map(item => `
+                <div class="p-3.5 rounded-xl border ${editingId === item.id ? 'border-amber-400 bg-amber-50/40' : 'border-slate-200 bg-white hover:border-emerald-300'} transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="font-semibold text-sm text-slate-900 truncate">${escapeHtml(item.nama)}</p>
+                        <p class="text-xs text-slate-500 mt-0.5">
+                            Nilai: <span class="font-medium text-emerald-700">${escapeHtml(item.nilai)}</span>
+                            ${item.tanggal ? `<span class="text-slate-300 mx-1">&bull;</span><span>${escapeHtml(item.tanggal)}</span>` : ''}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" data-action="edit" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer" title="Edit data">
+                            Edit
+                        </button>
+                        <button type="button" data-action="docx" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer" title="Unduh DOCX">
+                            DOCX
+                        </button>
+                        <button type="button" data-action="print" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer" title="Cetak langsung">
+                            Print
+                        </button>
+                        <button type="button" data-action="delete" data-id="${escapeHtml(item.id)}" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Hapus">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * Membuat nama file yang aman dari karakter khusus
+         */
+        function sanitizeFilename(name) {
+            return name.replace(/[^a-zA-Z0-9\s_-]/g, '').trim().replace(/\s+/g, '_') || 'Santri';
+        }
+
+        /**
+         * Memicu unduhan Blob ke perangkat pengguna
+         */
+        function triggerDownload(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        /**
+         * Membuat dan mengunduh file .docx asli menggunakan library docx.js
+         */
+        async function exportToDocx(items, filename) {
+            try {
+                if (window.docx && window.docx.Document && window.docx.Packer) {
+                    const { Document, Packer, Paragraph, TextRun, PageBreak } = window.docx;
+                    const children = [];
+
+                    items.forEach((item, index) => {
+                        if (index > 0) {
+                            children.push(new Paragraph({ children: [new PageBreak()] }));
+                        }
+
+                        children.push(
+                            new Paragraph({
+                                spacing: { after: 240 },
+                                children: [
+                                    new TextRun({
+                                        text: 'RAPOT TAHFIDZ',
+                                        bold: true,
+                                        size: 28,
+                                        font: 'Calibri'
+                                    })
+                                ]
+                            })
+                        );
+
+                        children.push(
+                            new Paragraph({
+                                spacing: { after: 120 },
+                                children: [
+                                    new TextRun({
+                                        text: 'NAMA : ',
+                                        bold: true,
+                                        size: 24,
+                                        font: 'Calibri'
+                                    }),
+                                    new TextRun({
+                                        text: item.nama,
+                                        size: 24,
+                                        font: 'Calibri'
+                                    })
+                                ]
+                            })
+                        );
+
+                        children.push(
+                            new Paragraph({
+                                spacing: { after: 120 },
+                                children: [
+                                    new TextRun({
+                                        text: 'NILAI : ',
+                                        bold: true,
+                                        size: 24,
+                                        font: 'Calibri'
+                                    }),
+                                    new TextRun({
+                                        text: item.nilai,
+                                        size: 24,
+                                        font: 'Calibri'
+                                    })
+                                ]
+                            })
+                        );
+                    });
+
+                    const docFile = new Document({
+                        sections: [{
+                            properties: {},
+                            children: children
+                        }]
+                    });
+
+                    const blob = await Packer.toBlob(docFile);
+                    triggerDownload(blob, filename);
+                    showToast(`File ${filename} berhasil diunduh!`);
+                } else {
+                    exportFallbackDoc(items, filename.replace(/\.docx$/i, '.doc'));
+                }
+            } catch (err) {
+                console.error('Error saat membuat DOCX:', err);
+                showToast('Terjadi kendala saat membuat file DOCX.', 'error');
+            }
+        }
+
+        /**
+         * Fallback dokumen Word (.doc) jika CDN tidak tersedia
+         */
+        function exportFallbackDoc(items, filename) {
+            const pagesHtml = items.map((item, idx) => `
+                <div style="${idx > 0 ? 'page-break-before: always;' : ''} font-family: Calibri, Arial, sans-serif; font-size: 12pt; line-height: 1.6;">
+                    <p style="font-size: 14pt; font-weight: bold; margin-bottom: 16pt;">RAPOT TAHFIDZ</p>
+                    <p><strong>NAMA : </strong>${escapeHtml(item.nama)}</p>
+                    <p><strong>NILAI : </strong>${escapeHtml(item.nilai)}</p>
+                </div>
+            `).join('');
+
+            const htmlDoc = `
+                <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                      xmlns:w="urn:schemas-microsoft-com:office:word"
+                      xmlns="http://www.w3.org/TR/REC-html40">
+                <head><meta charset="utf-8"><title>Rapot Tahfidz</title></head>
+                <body>${pagesHtml}</body>
+                </html>
+            `;
+            const blob = new Blob(['\ufeff', htmlDoc], { type: 'application/msword' });
+            triggerDownload(blob, filename);
+            showToast(`File ${filename} berhasil diunduh!`);
+        }
+
+        /**
+         * Menyiapkan konten cetak dan memanggil window.print()
+         */
+        function printItems(items) {
+            const useBorder = toggleBorder.checked;
+            const boxStyle = useBorder
+                ? 'border: 2px solid #1e293b; padding: 32px; border-radius: 4px;'
+                : '';
+
+            printArea.innerHTML = items.map(item => `
+                <div class="print-page" style="font-family: Calibri, Inter, Arial, sans-serif; color: #000; line-height: 1.8;">
+                    <div style="${boxStyle}">
+                        <p style="font-size: 18pt; font-weight: 700; margin: 0 0 20px 0;">RAPOT TAHFIDZ</p>
+                        <p style="font-size: 13pt; margin: 0 0 8px 0;"><strong>NAMA : </strong>${escapeHtml(item.nama)}</p>
+                        <p style="font-size: 13pt; margin: 0;"><strong>NILAI : </strong>${escapeHtml(item.nilai)}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            setTimeout(() => {
+                window.print();
+            }, 100);
+        }
+
+        // ==================== EVENT LISTENERS: AUTH ====================
+
+        tabLogin.addEventListener('click', () => switchAuthTab('login'));
+        tabRegister.addEventListener('click', () => switchAuthTab('register'));
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = loginUsername.value.trim();
+            const password = loginPassword.value;
+
+            if (!username || !password) {
+                showToast('Mohon isi username dan kata sandi.', 'error');
+                return;
+            }
+
+            btnLoginSubmit.disabled = true;
+            btnLoginSubmit.textContent = 'Menghubungkan ke Google Sheets...';
+
+            try {
+                const teacher = await loginTeacher(username, password);
+                enterDashboard(teacher);
+            } catch (err) {
+                showToast(err.message || 'Gagal masuk ke akun.', 'error');
+            } finally {
+                btnLoginSubmit.disabled = false;
+                btnLoginSubmit.textContent = 'Masuk ke Dashboard';
+            }
+        });
+
+        registerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fullName = regFullname.value.trim();
+            const username = regUsername.value.trim();
+            const password = regPassword.value;
+            const confirm = regConfirm.value;
+
+            if (!fullName || !username || !password) {
+                showToast('Mohon lengkapi seluruh kolom pendaftaran.', 'error');
+                return;
+            }
+            if (/\s/.test(username)) {
+                showToast('Username tidak boleh mengandung spasi.', 'error');
+                regUsername.focus();
+                return;
+            }
+            if (password.length < 4) {
+                showToast('Kata sandi minimal 4 karakter.', 'error');
+                regPassword.focus();
+                return;
+            }
+            if (password !== confirm) {
+                showToast('Konfirmasi kata sandi tidak cocok.', 'error');
+                regConfirm.focus();
+                return;
+            }
+
+            btnRegisterSubmit.disabled = true;
+            btnRegisterSubmit.textContent = 'Menyimpan akun ke Google Sheets...';
+
+            try {
+                const teacher = await registerTeacher(fullName, username, password);
+                enterDashboard(teacher);
+            } catch (err) {
+                showToast(err.message || 'Gagal mendaftarkan akun.', 'error');
+            } finally {
+                btnRegisterSubmit.disabled = false;
+                btnRegisterSubmit.textContent = 'Buat Akun Guru';
+            }
+        });
+
+        btnLogout.addEventListener('click', logoutTeacher);
+
+        // ==================== EVENT LISTENERS: DASHBOARD ====================
+
+        inputNama.addEventListener('input', updatePreview);
+        inputNilai.addEventListener('input', updatePreview);
+        toggleBorder.addEventListener('change', updatePreview);
+        inputSearch.addEventListener('input', renderList);
+        btnSyncSheet.addEventListener('click', () => loadTeacherRecords(true));
+
+        // Simpan atau perbarui data rapot ke Google Sheets
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentTeacher) return;
+
+            const data = validateCurrentInput();
+            if (!data) return;
+
+            btnSaveList.disabled = true;
+            const originalLabel = btnSaveText.textContent;
+            btnSaveText.textContent = 'Menyimpan...';
+
+            try {
+                if (editingId) {
+                    // Hapus baris lama lalu simpan data yang diperbarui agar kompatibel dengan Apps Script
+                    await callGoogleSheetAPI({
+                        action: 'delete_rapot',
+                        id: editingId,
+                        username_guru: currentTeacher.username
+                    });
+                    await callGoogleSheetAPI({
+                        action: 'save_rapot',
+                        username_guru: currentTeacher.username,
+                        nama_santri: data.nama,
+                        nilai: data.nilai
+                    });
+                    showToast('Data santri berhasil diperbarui di Google Sheets!');
+                } else {
+                    await callGoogleSheetAPI({
+                        action: 'save_rapot',
+                        username_guru: currentTeacher.username,
+                        nama_santri: data.nama,
+                        nilai: data.nilai
+                    });
+                    showToast('Data santri berhasil disimpan ke Google Sheets!');
+                }
+
+                resetForm();
+                await loadTeacherRecords(false);
+            } catch (err) {
+                console.error('Gagal menyimpan data rapot:', err);
+                showToast(err.message || 'Gagal menyimpan data ke Google Sheets.', 'error');
+                btnSaveText.textContent = originalLabel;
+            } finally {
+                btnSaveList.disabled = false;
+            }
+        });
+
+        btnDownloadDocx.addEventListener('click', () => {
+            const data = validateCurrentInput();
+            if (!data) return;
+            const filename = `Rapot_Tahfidz_${sanitizeFilename(data.nama)}.docx`;
+            exportToDocx([data], filename);
+        });
+
+        btnPrintSingle.addEventListener('click', () => {
+            const data = validateCurrentInput();
+            if (!data) return;
+            printItems([data]);
+        });
+
+        btnReset.addEventListener('click', resetForm);
+
+        btnDocxAll.addEventListener('click', () => {
+            if (records.length === 0) return;
+            const teacherSlug = sanitizeFilename(currentTeacher?.nama_guru || 'Guru');
+            exportToDocx(records, `Kumpulan_Rapot_Tahfidz_${teacherSlug}.docx`);
+        });
+
+        btnPrintAll.addEventListener('click', () => {
+            if (records.length === 0) return;
+            printItems(records);
+        });
+
+        // Delegasi aksi pada daftar rapot tersimpan
+        savedList.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+
+            const action = btn.dataset.action;
+            const id = btn.dataset.id;
+            const item = records.find(r => r.id === id);
+            if (!item) return;
+
+            if (action === 'edit') {
+                editingId = item.id;
+                inputNama.value = item.nama;
+                inputNilai.value = item.nilai;
+                editIndicator.classList.remove('hidden');
+                btnSaveText.textContent = 'Perbarui Data';
+                updatePreview();
+                renderList();
+                inputNama.focus();
+                showToast(`Mengedit data ${item.nama}`, 'info');
+            } else if (action === 'docx') {
+                const filename = `Rapot_Tahfidz_${sanitizeFilename(item.nama)}.docx`;
+                exportToDocx([item], filename);
+            } else if (action === 'print') {
+                printItems([item]);
+            } else if (action === 'delete') {
+                pendingDeleteId = item.id;
+                deleteModalText.textContent = `Apakah Anda yakin ingin menghapus rapot milik "${item.nama}" dari Google Sheets?`;
+                deleteModal.classList.remove('hidden');
+            }
+        });
+
+        btnCancelDelete.addEventListener('click', () => {
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+        });
+
+        btnConfirmDelete.addEventListener('click', async () => {
+            if (pendingDeleteId && currentTeacher) {
+                btnConfirmDelete.disabled = true;
+                btnConfirmDelete.textContent = 'Menghapus...';
+                try {
+                    await callGoogleSheetAPI({
+                        action: 'delete_rapot',
+                        id: pendingDeleteId,
+                        username_guru: currentTeacher.username
+                    });
+                    if (editingId === pendingDeleteId) {
+                        resetForm();
+                    }
+                    showToast('Data berhasil dihapus dari Google Sheets.', 'info');
+                    await loadTeacherRecords(false);
+                } catch (err) {
+                    console.error('Gagal menghapus data:', err);
+                    showToast(err.message || 'Gagal menghapus data dari Google Sheets.', 'error');
+                } finally {
+                    btnConfirmDelete.disabled = false;
+                    btnConfirmDelete.textContent = 'Ya, Hapus';
+                }
+            }
+            pendingDeleteId = null;
+            deleteModal.classList.add('hidden');
+        });
+
+        deleteModal.addEventListener('click', (e) => {
+            if (e.target === deleteModal) {
+                pendingDeleteId = null;
+                deleteModal.classList.add('hidden');
+            }
+        });
+
+        // Inisialisasi awal & cek sesi login tersimpan
+        updatePreview();
+        try {
+            const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
+            if (savedSession) {
+                const parsedTeacher = JSON.parse(savedSession);
+                if (parsedTeacher && parsedTeacher.username && parsedTeacher.nama_guru) {
+                    enterDashboard(parsedTeacher, true);
+                }
+            }
+        } catch (e) {
+            // Abaikan jika sesi tidak valid
+        }
+    </script>
+</body>
+</html>
